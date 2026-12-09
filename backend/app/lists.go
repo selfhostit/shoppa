@@ -182,49 +182,16 @@ func addItem(e *core.RequestEvent) error {
 	} else {
 		generic = matchGeneric(e.App, itemKey(name), lang, kind)
 	}
-	key := itemKey(name)
-	if product != nil {
-		key, name = productKey(product), products.Name(product, lang)
-	} else if generic != nil {
-		key, name = genericKey(generic), genericName(generic, lang)
-	}
-	if key == "" || name == "" {
+	by := adder{person: personID(e.Auth)}
+	item, created, news, err := findOrNewItem(e.App, in.List, name, product, generic, lang, by, in.ID)
+	if errors.Is(err, errNothingTyped) {
 		return e.BadRequestError("Type what you need.", nil)
-	}
-
-	item, err := e.App.FindFirstRecordByFilter("items", "list = {:list} && key = {:key}",
-		dbx.Params{"list": in.List, "key": key})
-	status := http.StatusOK
-	news := false
-	switch {
-	case err == nil:
-		if item.GetBool("checked") {
-			news = true
-			item.Set("checked", false)
-			item.Set("checked_by", "")
-			item.Set("added_by", personID(e.Auth))
-		}
-	case errors.Is(err, sql.ErrNoRows):
-		items, err := e.App.FindCollectionByNameOrId("items")
-		if err != nil {
-			return err
-		}
-		item = core.NewRecord(items)
-		if in.ID != "" {
-			item.Id = in.ID
-		}
-		item.Set("list", in.List)
-		item.Set("name", name)
-		if product != nil {
-			item.Set("product", product.Id)
-		} else if generic != nil {
-			item.Set("generic", generic.Id)
-		}
-		item.Set("added_by", personID(e.Auth))
-		status = http.StatusCreated
-		news = true
-	default:
+	} else if err != nil {
 		return err
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
 	}
 	if in.Quantity != nil {
 		item.Set("quantity", strings.TrimSpace(*in.Quantity))
@@ -236,13 +203,75 @@ func addItem(e *core.RequestEvent) error {
 		return e.BadRequestError("That item can't be saved.", err)
 	}
 	if news {
-		notices.added(e.App, item, personID(e.Auth))
+		notices.addedBy(e.App, item, by)
 	}
 	if product != nil {
 		// a pinned product picked again comes first next time
 		productPicked(e.App, product.Id)
 	}
 	return e.JSON(status, item)
+}
+
+// adder is who puts an item on a list: a person of the household, or a
+// guest through a share, by the name they gave.
+type adder struct{ person, share, guest string }
+
+// mark records the adder on an item.
+func (a adder) mark(item *core.Record) {
+	item.Set("added_by", a.person)
+	item.Set("share", a.share)
+	item.Set("guest", a.guest)
+}
+
+var errNothingTyped = errors.New("nothing typed")
+
+// findOrNewItem is the item for a thing on a list, not saved yet: the one
+// already there, or a new one (created). A ticked off item comes back on the
+// list. news is true when it is new or came back, marked as by's.
+func findOrNewItem(app core.App, listID, name string, product, generic *core.Record, lang string,
+	by adder, id string) (item *core.Record, created, news bool, err error) {
+	key := itemKey(name)
+	if product != nil {
+		key, name = productKey(product), products.Name(product, lang)
+	} else if generic != nil {
+		key, name = genericKey(generic), genericName(generic, lang)
+	}
+	if key == "" || name == "" {
+		return nil, false, false, errNothingTyped
+	}
+
+	item, err = app.FindFirstRecordByFilter("items", "list = {:list} && key = {:key}",
+		dbx.Params{"list": listID, "key": key})
+	switch {
+	case err == nil:
+		if !item.GetBool("checked") {
+			return item, false, false, nil
+		}
+		item.Set("checked", false)
+		item.Set("checked_by", "")
+		by.mark(item)
+		return item, false, true, nil
+	case errors.Is(err, sql.ErrNoRows):
+		items, err := app.FindCollectionByNameOrId("items")
+		if err != nil {
+			return nil, false, false, err
+		}
+		item = core.NewRecord(items)
+		if id != "" {
+			item.Id = id
+		}
+		item.Set("list", listID)
+		item.Set("name", name)
+		if product != nil {
+			item.Set("product", product.Id)
+		} else if generic != nil {
+			item.Set("generic", generic.Id)
+		}
+		by.mark(item)
+		return item, true, true, nil
+	default:
+		return nil, false, false, err
+	}
 }
 
 // itemKey is what an item without a generic is found by on its list.

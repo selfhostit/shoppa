@@ -23,6 +23,8 @@ export interface Item extends RecordModel {
   checked_at: string;
   checked_by: string;
   added_by: string;
+  /** the name a guest gave, when a guest added it through a link */
+  guest?: string;
   /** who said they'd get it, if anyone */
   claimed_by?: string;
   /** what was paid for it, in euro; 0 when nobody said */
