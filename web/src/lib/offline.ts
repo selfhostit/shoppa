@@ -187,7 +187,7 @@ export function withPending(
           i === there
             ? {
                 ...i,
-                ...(i.checked ? { checked: false, checked_by: '', added_by: me } : {}),
+                ...(i.checked ? { checked: false, checked_by: '', added_by: me, guest: '' } : {}),
                 ...(op.body.quantity ? { quantity: op.body.quantity } : {}),
               }
             : i,

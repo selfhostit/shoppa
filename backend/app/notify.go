@@ -29,7 +29,9 @@ var (
 // maxNamed is how many item names a notification lists before "and 2 more".
 const maxNamed = 5
 
-type batchKey struct{ list, person string }
+// batchKey is whose batch: a person's on a list, or a guest's, by the share
+// they came through and the name they gave.
+type batchKey struct{ list, person, share, guest string }
 
 type batch struct {
 	app   core.App
@@ -47,10 +49,15 @@ var notices = &notifier{batches: map[batchKey]*batch{}}
 
 // added notes that a person put an item on a list.
 func (n *notifier) added(app core.App, item *core.Record, person string) {
-	if person == "" {
+	n.addedBy(app, item, adder{person: person})
+}
+
+// addedBy notes that a person, or a guest, put an item on a list.
+func (n *notifier) addedBy(app core.App, item *core.Record, by adder) {
+	if by.person == "" && by.share == "" {
 		return
 	}
-	k := batchKey{item.GetString("list"), person}
+	k := batchKey{item.GetString("list"), by.person, by.share, by.guest}
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	b := n.batches[k]
@@ -109,21 +116,26 @@ func (n *notifier) send(app core.App, k batchKey) {
 	if b == nil {
 		return
 	}
-	if err := notifyAdded(app, k.list, k.person, b.items); err != nil {
+	if err := notifyAdded(app, k, b.items); err != nil {
 		app.Logger().Warn("Could not send the added items notification", "list", k.list, "error", err)
 	}
 }
 
-// notifyAdded tells everyone but the person which of these items are still
-// on the list, each in their own language.
-func notifyAdded(app core.App, listID, personID string, itemIDs []string) error {
-	list, err := app.FindRecordById("lists", listID)
+// notifyAdded tells everyone but the person who added them which of these
+// items are still on the list, each in their own language. A guest's name is
+// marked as a guest's, so it can't pass for someone of the household.
+func notifyAdded(app core.App, k batchKey, itemIDs []string) error {
+	list, err := app.FindRecordById("lists", k.list)
 	if err != nil {
 		return nil // the list is gone, and so is the news
 	}
-	person, err := app.FindRecordById("users", personID)
-	if err != nil {
-		return err
+	who := k.guest + " (guest)"
+	if k.person != "" {
+		person, err := app.FindRecordById("users", k.person)
+		if err != nil {
+			return err
+		}
+		who = firstName(person)
 	}
 	ids := make([]any, len(itemIDs))
 	for i, id := range itemIDs {
@@ -138,7 +150,7 @@ func notifyAdded(app core.App, listID, personID string, itemIDs []string) error 
 		return slices.Index(itemIDs, a.Id) - slices.Index(itemIDs, b.Id)
 	})
 
-	others, err := app.FindAllRecords("users", dbx.Not(dbx.HashExp{"id": personID}))
+	others, err := app.FindAllRecords("users", dbx.Not(dbx.HashExp{"id": k.person}))
 	if err != nil {
 		return err
 	}
@@ -148,7 +160,7 @@ func notifyAdded(app core.App, listID, personID string, itemIDs []string) error 
 		for i, it := range items {
 			names[i] = itemName(app, it, lang)
 		}
-		sendPush(app, u.Id, addedMessage(firstName(person), list, names))
+		sendPush(app, u.Id, addedMessage(who, list, names))
 	}
 	return nil
 }

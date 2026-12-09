@@ -1,14 +1,19 @@
 package app
 
 import (
+	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/security"
 	"github.com/pocketbase/pocketbase/tools/types"
+
+	"github.com/selfhostit/shoppa/jobs"
 )
 
 // sharedBought is how long a ticked off item still shows on a shared list.
@@ -16,35 +21,99 @@ const sharedBought = 24 * time.Hour
 
 var langs = []string{"en", "nl", "fr", "el"}
 
+// shareLasts is how long a new link works, unless it is made for longer or
+// shorter; shareLastsMost is the longest it can be made for.
+const (
+	shareLasts     = 15 * 24 * time.Hour
+	shareLastsMost = 90 * 24 * time.Hour
+)
+
+// guestOpenItems is how many items one link can have on a list at a time, so
+// a link that got around can't bury the list.
+const guestOpenItems = 50
+
+// guestNameMax is the longest name a guest can give, in characters.
+const guestNameMax = 30
+
+// sharesJob deletes links that ran out, every night.
+const sharesJob = "shares"
+
 func registerShares(app core.App) {
 	app.OnRecordCreateRequest("shares").BindFunc(func(e *core.RecordRequestEvent) error {
 		e.Record.Set("token", security.RandomString(32))
 		e.Record.Set("by", personID(e.Auth))
+		// a guest who adds and removes can tick off too
+		if e.Record.GetBool("can_edit") {
+			e.Record.Set("can_tick", true)
+		}
+		e.Record.Set("expires", shareExpires(time.Now(), e.Record.GetDateTime("expires")))
 		return e.Next()
 	})
+	jobs.MustAdd(app, sharesJob, "20 3 * * *", deleteExpiredShares)
+}
+
+// shareExpires is when a link made now stops working: when asked, if that is
+// in the future and not too far, or after shareLasts.
+func shareExpires(now time.Time, asked types.DateTime) types.DateTime {
+	if t := asked.Time(); !asked.IsZero() && t.After(now) && !t.After(now.Add(shareLastsMost)) {
+		return asked
+	}
+	d, _ := types.ParseDateTime(now.Add(shareLasts))
+	return d
+}
+
+// expired is whether a share's link has run out. Shares from before links
+// ran out have no date and don't.
+func expired(share *core.Record, now time.Time) bool {
+	at := share.GetDateTime("expires")
+	return !at.IsZero() && !at.Time().After(now)
+}
+
+// deleteExpiredShares deletes the links that ran out. What their guests added
+// stays, with the guest's name.
+func deleteExpiredShares(app core.App) error {
+	gone, err := app.FindRecordsByFilter("shares", "expires != '' && expires <= {:now}", "", 0, 0,
+		dbx.Params{"now": types.NowDateTime().String()})
+	if err != nil {
+		return err
+	}
+	for _, s := range gone {
+		if err := app.Delete(s); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // The routes a guest's link uses: no account, only the token.
 func registerShareRoutes(se *core.ServeEvent) {
 	se.Router.GET("/api/app/shared/{token}", sharedList)
+	se.Router.POST("/api/app/shared/{token}/items", sharedAdd)
 	se.Router.POST("/api/app/shared/{token}/items/{id}", sharedTick)
+	se.Router.DELETE("/api/app/shared/{token}/items/{id}", sharedRemove)
 }
 
 // SharedItem is an item as a guest sees it: no one's names, no ids of people.
+// What was added through the same link is theirs (mine), with the name the
+// guest gave, and they can take it off again.
 type SharedItem struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Quantity string `json:"quantity"`
 	Note     string `json:"note"`
 	Checked  bool   `json:"checked"`
+	Mine     bool   `json:"mine,omitempty"`
+	Guest    string `json:"guest,omitempty"`
 }
 
 // SharedList is a list as a guest sees it.
 type SharedList struct {
-	Name    string       `json:"name"`
-	Kind    string       `json:"kind"`
-	CanTick bool         `json:"can_tick"`
-	Items   []SharedItem `json:"items"`
+	Name    string         `json:"name"`
+	Kind    string         `json:"kind"`
+	CanTick bool           `json:"can_tick"`
+	CanEdit bool           `json:"can_edit"`
+	Expires types.DateTime `json:"expires"`
+	Items   []SharedItem   `json:"items"`
 }
 
 // findShare is the share a token opens, or a not found error.
@@ -57,7 +126,34 @@ func findShare(e *core.RequestEvent) (*core.Record, error) {
 	if err != nil {
 		return nil, e.NotFoundError("This link doesn't work anymore.", err)
 	}
+	if expired(share, time.Now()) {
+		return nil, e.NotFoundError("This link doesn't work anymore.", nil)
+	}
 	return share, nil
+}
+
+// guestLang is the language a guest asked to see item names in, or English.
+func guestLang(lang string) string {
+	if !slices.Contains(langs, lang) {
+		return "en"
+	}
+	return lang
+}
+
+// sharedItem is an item as the guest of a share sees it.
+func sharedItem(app core.App, share, item *core.Record, lang string) SharedItem {
+	out := SharedItem{
+		ID:       item.Id,
+		Name:     itemName(app, item, lang),
+		Quantity: item.GetString("quantity"),
+		Note:     item.GetString("note"),
+		Checked:  item.GetBool("checked"),
+	}
+	if item.GetString("share") == share.Id {
+		out.Mine = true
+		out.Guest = item.GetString("guest")
+	}
+	return out
 }
 
 // sharedList shows a shared list: what is still to buy, and what was bought
@@ -71,10 +167,7 @@ func sharedList(e *core.RequestEvent) error {
 	if err != nil {
 		return e.NotFoundError("This link doesn't work anymore.", err)
 	}
-	lang := e.Request.URL.Query().Get("lang")
-	if !slices.Contains(langs, lang) {
-		lang = "en"
-	}
+	lang := guestLang(e.Request.URL.Query().Get("lang"))
 	since := types.NowDateTime().Add(-sharedBought).String()
 	records, err := e.App.FindRecordsByFilter("items",
 		"list = {:list} && (checked = false || checked_at >= {:since})", "created", 0, 0,
@@ -86,16 +179,12 @@ func sharedList(e *core.RequestEvent) error {
 		Name:    list.GetString("name"),
 		Kind:    list.GetString("kind"),
 		CanTick: share.GetBool("can_tick"),
+		CanEdit: share.GetBool("can_edit"),
+		Expires: share.GetDateTime("expires"),
 		Items:   make([]SharedItem, len(records)),
 	}
 	for i, r := range records {
-		out.Items[i] = SharedItem{
-			ID:       r.Id,
-			Name:     itemName(e.App, r, lang),
-			Quantity: r.GetString("quantity"),
-			Note:     r.GetString("note"),
-			Checked:  r.GetBool("checked"),
-		}
+		out.Items[i] = sharedItem(e.App, share, r, lang)
 	}
 	return e.JSON(http.StatusOK, out)
 }
@@ -136,6 +225,96 @@ func sharedTick(e *core.RequestEvent) error {
 		if err := addPurchase(e.App, item, ""); err != nil {
 			e.App.Logger().Error("saving a purchase", "item", item.Id, "error", err)
 		}
+	}
+	return e.NoContent(http.StatusNoContent)
+}
+
+// guestItem is what a guest sends to put something on the list: what they
+// typed, and the name they go by.
+type guestItem struct {
+	Name     string `json:"name"`
+	Quantity string `json:"quantity"`
+	Note     string `json:"note"`
+	Guest    string `json:"guest"`
+	Lang     string `json:"lang"`
+}
+
+// sharedAdd puts something on the list for a guest whose link lets them add.
+// It becomes the generic it names, as for the household. When the list has it
+// already, it stays as it is, unless it was ticked off: then it comes back as
+// the guest's.
+func sharedAdd(e *core.RequestEvent) error {
+	share, err := findShare(e)
+	if err != nil {
+		return err
+	}
+	if !share.GetBool("can_edit") {
+		return e.ForbiddenError("This link can't add to the list.", nil)
+	}
+	var in guestItem
+	if err := e.BindBody(&in); err != nil {
+		return e.BadRequestError("That doesn't look right.", err)
+	}
+	guest := strings.Join(strings.Fields(in.Guest), " ")
+	if guest == "" {
+		return e.BadRequestError("Say who you are first.", nil)
+	}
+	if utf8.RuneCountInString(guest) > guestNameMax {
+		return e.BadRequestError("That name is too long.", nil)
+	}
+	listID := share.GetString("list")
+	lang := guestLang(in.Lang)
+	name := strings.Join(strings.Fields(in.Name), " ")
+	generic := matchGeneric(e.App, itemKey(name), lang, listKind(e.App, listID))
+	by := adder{share: share.Id, guest: guest}
+	item, created, news, err := findOrNewItem(e.App, listID, name, nil, generic, lang, by, "")
+	if errors.Is(err, errNothingTyped) {
+		return e.BadRequestError("Type what you need.", nil)
+	} else if err != nil {
+		return err
+	}
+	if news {
+		open, err := e.App.CountRecords("items",
+			dbx.HashExp{"share": share.Id, "checked": false})
+		if err != nil {
+			return err
+		}
+		if open >= guestOpenItems {
+			return e.BadRequestError("That's a lot already. Ask before you add more.", nil)
+		}
+		item.Set("quantity", strings.TrimSpace(in.Quantity))
+		item.Set("note", strings.TrimSpace(in.Note))
+		if err := e.App.Save(item); err != nil {
+			return e.BadRequestError("That item can't be saved.", err)
+		}
+		notices.addedBy(e.App, item, by)
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	return e.JSON(status, sharedItem(e.App, share, item, lang))
+}
+
+// sharedRemove takes an item off the list for a guest whose link lets them
+// add, when they added it themselves, through this link.
+func sharedRemove(e *core.RequestEvent) error {
+	share, err := findShare(e)
+	if err != nil {
+		return err
+	}
+	if !share.GetBool("can_edit") {
+		return e.ForbiddenError("This link can't change the list.", nil)
+	}
+	item, err := e.App.FindRecordById("items", e.Request.PathValue("id"))
+	if err != nil || item.GetString("list") != share.GetString("list") {
+		return e.NotFoundError("That item is gone.", err)
+	}
+	if item.GetString("share") != share.Id {
+		return e.ForbiddenError("You can only take off what you put on the list.", nil)
+	}
+	if err := e.App.Delete(item); err != nil {
+		return e.BadRequestError("That item can't be taken off.", err)
 	}
 	return e.NoContent(http.StatusNoContent)
 }

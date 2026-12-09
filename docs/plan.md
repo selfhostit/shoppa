@@ -96,11 +96,11 @@ module in a PR of its own that changes no behavior.
 | Collection | Fields |
 |---|---|
 | `lists` | name, kind (groceries, home, camping, trip), emoji, sort, archived |
-| `items` | list, name, generic, product, quantity, note, price, checked, checked_at, checked_by, added_by, claimed_by |
+| `items` | list, name, generic, product, quantity, note, price, checked, checked_at, checked_by, added_by, guest, share, claimed_by |
 | `purchases` | item, list, generic, product, price, by, at |
 | `staples` | item, every (days), next |
 | `trips` | list, by, store, ended |
-| `shares` | list, token, can_tick, by |
+| `shares` | list, token, can_tick, can_edit, expires, by |
 | `generics` | slug, kind, name_en, name_nl, name_fr, name_el, aliases, section, icon, emoji, off_categories, custom |
 | `pins` | generic, product, uses, last_used |
 | `item_choices` | key (the item's normalized name, prefixed by the list's kind unless groceries, or its generic or product), section, icon, emoji |

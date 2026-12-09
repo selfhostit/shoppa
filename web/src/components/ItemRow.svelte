@@ -73,6 +73,12 @@
       title={t('claim.by', { name: household.personName(item.claimed_by) })}
       ><Glyph icon="hand" class="size-3.5" />{household.personName(item.claimed_by)}</span
     >
+  {:else if item.guest && !item.added_by}
+    <span
+      class="max-w-24 shrink-0 truncate text-xs text-zinc-400"
+      title={t('list.by', { name: t('list.guest', { name: item.guest }) })}
+      >{t('list.guest', { name: item.guest })}</span
+    >
   {:else if item.added_by && household.people.length > 1}
     <span
       class="shrink-0 text-xs text-zinc-400"

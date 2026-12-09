@@ -1,11 +1,20 @@
 <script lang="ts">
   import { t } from '../lib/i18n';
   import type { List } from '../lib/list';
-  import { share, shareUrl, sharesOf, unshare, type Share } from '../lib/shares';
+  import {
+    accessOf,
+    share,
+    shareUrl,
+    sharesOf,
+    unshare,
+    type Access,
+    type Share,
+  } from '../lib/shares';
   import { run } from '../lib/stores/status.svelte';
 
   // Links that show this list to someone outside the household, with no
-  // account: to look at, or to tick things off too.
+  // account: to look at, to tick things off too, or to add as well. Each
+  // works for 15 days.
   let { list }: { list: List } = $props();
 
   let shares = $state<Share[]>([]);
@@ -19,9 +28,23 @@
       .catch(() => (shares = []));
   });
 
-  async function add(canTick: boolean) {
+  const kinds: Record<Access, { label: string; button: string }> = {
+    view: { label: t('share.view'), button: t('share.new.view') },
+    tick: { label: t('share.tick'), button: t('share.new.tick') },
+    edit: { label: t('share.edit'), button: t('share.new.edit') },
+  };
+
+  const dateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+
+  /** "until 24 Dec", or '' for a link that never runs out. */
+  function until(s: Share): string {
+    const at = s.expires ? new Date(s.expires.replace(' ', 'T')) : null;
+    return at && !isNaN(at.getTime()) ? t('share.until', { date: dateFormat.format(at) }) : '';
+  }
+
+  async function add(access: Access) {
     await run(async () => {
-      const s = await share(list.id, canTick);
+      const s = await share(list.id, access);
       shares = [...shares, s];
       await send(s);
     });
@@ -57,7 +80,11 @@
   </div>
   {#each shares as s (s.id)}
     <div class="flex items-center gap-2 text-sm">
-      <span class="flex-1">{s.can_tick ? t('share.tick') : t('share.view')}</span>
+      <span class="flex min-w-0 flex-1 flex-col"
+        >{kinds[accessOf(s)].label}
+        {#if until(s)}<span class="text-xs text-zinc-500 dark:text-zinc-400">{until(s)}</span
+          >{/if}</span
+      >
       <button class="btn-secondary px-3 py-1.5 text-sm" onclick={() => send(s)}
         >{copied === s.id ? t('share.copied') : t('share.send')}</button
       >
@@ -67,12 +94,11 @@
       >
     </div>
   {/each}
-  <div class="flex gap-2">
-    <button class="btn-secondary flex-1 text-sm" onclick={() => add(false)}
-      >{t('share.new.view')}</button
-    >
-    <button class="btn-secondary flex-1 text-sm" onclick={() => add(true)}
-      >{t('share.new.tick')}</button
-    >
+  <div class="flex flex-wrap gap-2">
+    {#each ['view', 'tick', 'edit'] as const as access (access)}
+      <button class="btn-secondary flex-1 text-sm whitespace-nowrap" onclick={() => add(access)}
+        >{kinds[access].button}</button
+      >
+    {/each}
   </div>
 </div>

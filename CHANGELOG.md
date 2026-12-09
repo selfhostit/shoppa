@@ -5,6 +5,12 @@ What changed in each release of Shoppa. Installs update to the newest release; s
 
 ## Unreleased
 
+- Guests can add to a list: a new kind of guest link lets them put items on it and tick
+  them off. They give a name first, and the household sees "Oma (guest)" next to what they
+  added and gets a notification. A guest can take off only what they added themselves.
+- Guest links now stop working after 15 days, and a nightly job deletes those that ran
+  out; what a guest added stays. Links made before this keep working until stopped.
+- Guest links are rate limited, and one link can have at most 50 items on a list.
 - Tap a product's photo to see it larger. The server keeps a 400-pixel copy the first
   time someone looks.
 - Typed items get an icon and a section from the words in their name: "Yogurt lactose
