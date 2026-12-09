@@ -232,3 +232,66 @@ func TestGuestLinksRunOut(t *testing.T) {
 		t.Errorf("the guest's item: %v %v", r, err)
 	}
 }
+
+func TestAGuestFindsScansAndChanges(t *testing.T) {
+	a := newApp(t)
+	defer a.Cleanup()
+	_, token := addUser(t, a, "anna@example.com", "owner")
+	list := newList(t, a, "Groceries")
+	boni := newProduct(t, a, "5410000000001", "Halfvolle melk", "Lait demi-écrémé")
+	brood := send(t, a, http.StatusCreated, http.MethodPost, "/api/app/items", token, `{"list":"`+list+`","name":"Brood"}`)
+	newShare := func(body string) string {
+		t.Helper()
+		got := send(t, a, http.StatusOK, http.MethodPost, "/api/collections/shares/records", token,
+			`{"list":"`+list+`",`+body+`}`)
+		return "/api/app/shared/" + got["token"].(string)
+	}
+	edit, view := newShare(`"can_edit":true`), newShare(`"can_tick":true`)
+	guest := func(want int, method, url, body string, content ...string) {
+		t.Helper()
+		(&tests.ApiScenario{
+			Method: method, URL: url, Body: strings.NewReader(body),
+			ExpectedStatus:        want,
+			ExpectedContent:       content,
+			TestAppFactory:        func(testing.TB) *tests.TestApp { return a },
+			DisableTestAppCleanup: true,
+		}).Test(t)
+	}
+
+	// any link gets the catalogue of the list's kind, to show it as the household does
+	guest(http.StatusOK, http.MethodGet, view+"/catalogue", "", `"kind":"groceries"`, `"name_nl":"Brood"`, `"choices":[]`, `"section_icons":[]`)
+	// the list says what each item is
+	guest(http.StatusOK, http.MethodGet, view, "", `"generic":"`+brood["generic"].(string)+`"`)
+
+	// a link that adds searches and scans; others don't
+	guest(http.StatusOK, http.MethodGet, edit+"/search?q=melk&lang=fr", "", `"id":"`+boni.Id+`"`, `"brand":"Boni"`)
+	guest(http.StatusForbidden, http.MethodGet, view+"/search?q=melk", "", `"status":403`)
+	guest(http.StatusOK, http.MethodGet, edit+"/barcode/5410000000001", "", `"id":"`+boni.Id+`"`)
+	guest(http.StatusNotFound, http.MethodGet, edit+"/barcode/abc", "", `"status":404`)
+	guest(http.StatusForbidden, http.MethodGet, view+"/barcode/5410000000001", "", `"status":403`)
+
+	// and puts the exact product on the list, named in their language
+	milk := send(t, a, http.StatusCreated, http.MethodPost, edit+"/items", "",
+		`{"product":"`+boni.Id+`","guest":"Oma","lang":"fr"}`)
+	if milk["name"] != "Lait demi-écrémé" || milk["mine"] != true {
+		t.Fatalf("added %v", milk)
+	}
+	if p, _ := milk["product"].(map[string]any); p == nil || p["id"] != boni.Id || p["brand"] != "Boni" {
+		t.Errorf("product %v", milk["product"])
+	}
+	send(t, a, http.StatusNotFound, http.MethodPost, edit+"/items", "", `{"product":"nope","guest":"Oma"}`)
+	// a catalogue item they picked that is on the list already stays the household's
+	if got := send(t, a, http.StatusOK, http.MethodPost, edit+"/items", "",
+		`{"generic":"`+brood["generic"].(string)+`","guest":"Oma"}`); got["id"] != brood["id"] || got["mine"] == true {
+		t.Errorf("bread %v", got)
+	}
+
+	// they change the quantity and note of what they added, not of the rest
+	got := send(t, a, http.StatusOK, http.MethodPatch, edit+"/items/"+milk["id"].(string), "",
+		`{"quantity":"2×","note":" the blue one "}`)
+	if got["quantity"] != "2×" || got["note"] != "the blue one" {
+		t.Errorf("changed %v", got)
+	}
+	send(t, a, http.StatusForbidden, http.MethodPatch, edit+"/items/"+brood["id"].(string), "", `{"note":"x"}`)
+	send(t, a, http.StatusForbidden, http.MethodPatch, view+"/items/"+milk["id"].(string), "", `{"note":"x"}`)
+}

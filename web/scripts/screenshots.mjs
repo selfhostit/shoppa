@@ -262,5 +262,69 @@ await page.getByRole('button', { name: 'Tick off Γάλα' }).waitFor();
 await page.waitForFunction(() => [...document.images].every((i) => i.complete)).catch(() => {});
 await page.screenshot({ path: `${out}/list-el.png` });
 await page.close();
+
+// a guest's phone, with no account: Oma opens a link that lets her add, says
+// who she is, and adds as the household does, from a suggestion and a scan,
+// then changes how many of what she added
+const share = await api('/api/collections/shares/records', {
+  token: anna,
+  body: { list: groceries.id, can_edit: true },
+});
+const guest = await browser.newPage({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+  locale: 'en-US',
+});
+const guestShot = async (name) => {
+  await guest
+    .waitForFunction(() => [...document.images].every((i) => i.complete), null, { timeout: 15000 })
+    .catch(() => {});
+  await guest.screenshot({ path: `${out}/${name}.png` });
+};
+await guest.goto(`${base}/shared/${share.token}`);
+await guest.getByLabel('Your name').fill('Oma');
+await guest.getByRole('button', { name: 'Done' }).click();
+await guest.getByLabel('Add an item').fill('apple');
+const suggested = guest.getByRole('list', { name: 'Suggestions' });
+await suggested.waitFor();
+await guestShot('guest-suggest');
+await suggested.getByRole('button').first().click();
+await guest.getByText('Not Oma?').waitFor();
+if (found.length) {
+  await guest.getByRole('button', { name: 'Scan a barcode' }).click();
+  await guest.getByLabel('Barcode number').fill(found.at(-1).barcode);
+  await guest.getByRole('button', { name: 'Look up' }).click();
+  await guest.getByRole('status').waitFor();
+  await guest.getByRole('button', { name: 'Done' }).click();
+}
+// what she added is hers to change; the household's she only ticks off
+const mine = guest.getByRole('button', { name: /^Change / }).first();
+await mine.click();
+await guest.getByLabel('How many').fill('3×');
+await guest.getByRole('button', { name: 'Save' }).click();
+await guest.getByRole('dialog').waitFor({ state: 'detached' });
+await guest.getByText('3×').waitFor();
+await guest.evaluate(() => scrollTo(0, 0));
+await guestShot('guest-list');
+const byOma = (
+  await api(`/api/collections/items/records?perPage=200&filter=list='${groceries.id}'`, {
+    token: anna,
+  })
+).items.filter((i) => i.guest === 'Oma');
+if (!byOma.length || !byOma.some((i) => i.quantity === '3×'))
+  throw new Error(`what the guest added didn't reach the household: ${JSON.stringify(byOma)}`);
+// and the household sees who added it
+const household = await browser.newPage({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+});
+await household.goto(base);
+await household.getByLabel('Email').fill('anna@example.com');
+await household.getByLabel('Password').fill(password);
+await household.getByRole('button', { name: 'Sign in' }).click();
+await household.getByText('Oma (guest)').first().waitFor();
+await household.screenshot({ path: `${out}/guest-household.png` });
+await guest.close();
+await household.close();
 await browser.close();
 console.log(`Screenshots in ${out}`);

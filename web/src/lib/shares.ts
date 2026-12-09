@@ -1,5 +1,8 @@
 import type { RecordModel } from 'pocketbase';
+import type { Choice, Generic, SectionIcon } from './catalogue';
+import type { Kind } from './kinds';
 import { pb } from './pb';
+import type { Product } from './products';
 
 // A link that shows one list to someone outside the household, with no
 // account (backend/app/shares.go).
@@ -32,6 +35,27 @@ export type SharedItem = {
   mine?: boolean;
   /** the name the guest gave, on what they added */
   guest?: string;
+  /** the catalogue item it is, if any */
+  generic: string;
+  /** the exact product it is, if any */
+  product?: SharedProduct;
+};
+
+/** An exact product as a guest sees it: Open Food Facts' data. */
+export type SharedProduct = Pick<
+  Product,
+  'id' | 'name' | 'name_nl' | 'name_fr' | 'brand' | 'quantity' | 'categories' | 'image_url'
+>;
+
+/** A shared product where the app's product pictures and names take one. */
+export const asProduct = (p: SharedProduct) => p as Product;
+
+/** What a guest's phone needs to show the list as the household sees it. */
+export type SharedCatalogue = {
+  kind: Kind;
+  generics: Generic[];
+  choices: Choice[];
+  section_icons: SectionIcon[];
 };
 
 /** A list as a guest sees it. */
@@ -91,15 +115,67 @@ export function tickShared(token: string, item: string, checked: boolean): Promi
   });
 }
 
-/** What a guest puts on the list, as who. */
-export type GuestEntry = { name: string; quantity: string; guest: string; lang: string };
+/** What a guest puts on the list, as who: what they typed, or a catalogue item or product they picked. */
+export type GuestEntry = {
+  name?: string;
+  generic?: string;
+  product?: string;
+  quantity: string;
+  guest: string;
+  lang: string;
+};
+
+const base = (token: string) => `/api/app/shared/${encodeURIComponent(token)}`;
 
 /** Puts something on the list for a guest whose link lets them add. */
 export function addShared(token: string, entry: GuestEntry): Promise<SharedItem> {
-  return pb.send<SharedItem>(`/api/app/shared/${encodeURIComponent(token)}/items`, {
-    method: 'POST',
-    body: entry,
+  return pb.send<SharedItem>(`${base(token)}/items`, { method: 'POST', body: entry });
+}
+
+/** Changes the quantity or note of something the guest added. */
+export function editShared(
+  token: string,
+  item: string,
+  change: { quantity?: string; note?: string },
+  lang: string,
+): Promise<SharedItem> {
+  return pb.send<SharedItem>(`${base(token)}/items/${item}`, {
+    method: 'PATCH',
+    body: change,
+    query: { lang },
   });
+}
+
+/** The catalogue of the shared list's kind, its sections' and items' icons. */
+export function sharedCatalogue(token: string): Promise<SharedCatalogue> {
+  return pb.send<SharedCatalogue>(`${base(token)}/catalogue`, {});
+}
+
+/** Products for what a guest is typing, best first; none when the search fails. */
+export async function searchShared(
+  token: string,
+  q: string,
+  lang: string,
+): Promise<SharedProduct[]> {
+  try {
+    return await pb.send<SharedProduct[]>(`${base(token)}/search`, {
+      query: { q, lang },
+      requestKey: 'shared-search',
+    });
+  } catch {
+    // a newer search took its place, or the server can't be reached
+    return [];
+  }
+}
+
+/** The product with this barcode, or null when nobody knows it. */
+export async function lookupShared(token: string, code: string): Promise<SharedProduct | null> {
+  try {
+    return await pb.send<SharedProduct>(`${base(token)}/barcode/${encodeURIComponent(code)}`, {});
+  } catch (err) {
+    if ((err as { status?: number }).status === 404) return null;
+    throw err;
+  }
 }
 
 /** Takes off something the guest added themselves. */

@@ -225,12 +225,12 @@ export function guess(generics: Generic[], typed: string, lang: Lang): Generic |
 }
 
 /** The items grouped by store section, in the sections' order; items without one go last. */
-export function bySection(
-  items: Item[],
+export function bySection<T = Item>(
+  items: T[],
   sections: Section[],
-  sectionOf: (item: Item) => string,
-): { section: Section | undefined; items: Item[] }[] {
-  const groups = new Map<string, Item[]>();
+  sectionOf: (item: T) => string,
+): { section: Section | undefined; items: T[] }[] {
+  const groups = new Map<string, T[]>();
   for (const item of items) {
     const key = sectionOf(item) || OTHER;
     groups.set(key, [...(groups.get(key) ?? []), item]);

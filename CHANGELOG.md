@@ -5,6 +5,11 @@ What changed in each release of Shoppa. Installs update to the newest release; s
 
 ## Unreleased
 
+- Guests add as the household does: suggestions while they type, exact products from
+  Open Food Facts with their photos, barcode scanning, and several items pasted at once.
+  They change the quantity and note of what they added. Their list looks like the
+  household's: grouped by section in aisle order, with icons and product photos. The
+  household's pinned usual products stay private.
 - Guests can add to a list: a new kind of guest link lets them put items on it and tick
   them off. They give a name first, and the household sees "Oma (guest)" next to what they
   added and gets a notification. A guest can take off only what they added themselves.
