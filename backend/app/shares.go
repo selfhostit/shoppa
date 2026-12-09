@@ -14,6 +14,7 @@ import (
 	"github.com/pocketbase/pocketbase/tools/types"
 
 	"github.com/selfhostit/shoppa/jobs"
+	"github.com/selfhostit/shoppa/products"
 )
 
 // sharedBought is how long a ticked off item still shows on a shared list.
@@ -90,7 +91,11 @@ func registerShareRoutes(se *core.ServeEvent) {
 	se.Router.GET("/api/app/shared/{token}", sharedList)
 	se.Router.POST("/api/app/shared/{token}/items", sharedAdd)
 	se.Router.POST("/api/app/shared/{token}/items/{id}", sharedTick)
+	se.Router.PATCH("/api/app/shared/{token}/items/{id}", sharedEdit)
 	se.Router.DELETE("/api/app/shared/{token}/items/{id}", sharedRemove)
+	se.Router.GET("/api/app/shared/{token}/catalogue", sharedCatalogue)
+	se.Router.GET("/api/app/shared/{token}/search", sharedSearch)
+	se.Router.GET("/api/app/shared/{token}/barcode/{code}", sharedBarcode)
 }
 
 // SharedItem is an item as a guest sees it: no one's names, no ids of people.
@@ -104,6 +109,36 @@ type SharedItem struct {
 	Checked  bool   `json:"checked"`
 	Mine     bool   `json:"mine,omitempty"`
 	Guest    string `json:"guest,omitempty"`
+	// the catalogue item and exact product it is, for its icon, section and
+	// photo, as the household sees them
+	Generic string         `json:"generic"`
+	Product *SharedProduct `json:"product,omitempty"`
+}
+
+// SharedProduct is an exact product on a shared list: what tells it apart, and
+// what finds its section. Open Food Facts data, nothing of the household's.
+type SharedProduct struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	NameNL     string `json:"name_nl"`
+	NameFR     string `json:"name_fr"`
+	Brand      string `json:"brand"`
+	Quantity   string `json:"quantity"`
+	Categories string `json:"categories"`
+	ImageURL   string `json:"image_url"`
+}
+
+func sharedProduct(p *core.Record) *SharedProduct {
+	return &SharedProduct{
+		ID:         p.Id,
+		Name:       p.GetString("name"),
+		NameNL:     p.GetString("name_nl"),
+		NameFR:     p.GetString("name_fr"),
+		Brand:      p.GetString("brand"),
+		Quantity:   p.GetString("quantity"),
+		Categories: p.GetString("categories"),
+		ImageURL:   p.GetString("image_url"),
+	}
 }
 
 // SharedList is a list as a guest sees it.
@@ -148,6 +183,12 @@ func sharedItem(app core.App, share, item *core.Record, lang string) SharedItem 
 		Quantity: item.GetString("quantity"),
 		Note:     item.GetString("note"),
 		Checked:  item.GetBool("checked"),
+		Generic:  item.GetString("generic"),
+	}
+	if id := item.GetString("product"); id != "" {
+		if p, err := app.FindRecordById("products", id); err == nil {
+			out.Product = sharedProduct(p)
+		}
 	}
 	if item.GetString("share") == share.Id {
 		out.Mine = true
@@ -233,23 +274,23 @@ func sharedTick(e *core.RequestEvent) error {
 // typed, and the name they go by.
 type guestItem struct {
 	Name     string `json:"name"`
+	Generic  string `json:"generic"`
+	Product  string `json:"product"`
 	Quantity string `json:"quantity"`
 	Note     string `json:"note"`
 	Guest    string `json:"guest"`
 	Lang     string `json:"lang"`
 }
 
-// sharedAdd puts something on the list for a guest whose link lets them add.
-// It becomes the generic it names, as for the household. When the list has it
+// sharedAdd puts something on the list for a guest whose link lets them add:
+// an exact product or catalogue item they picked, or what they typed, which
+// becomes the catalogue item it names, as for the household. When the list has it
 // already, it stays as it is, unless it was ticked off: then it comes back as
 // the guest's.
 func sharedAdd(e *core.RequestEvent) error {
-	share, err := findShare(e)
+	share, err := editShare(e)
 	if err != nil {
 		return err
-	}
-	if !share.GetBool("can_edit") {
-		return e.ForbiddenError("This link can't add to the list.", nil)
 	}
 	var in guestItem
 	if err := e.BindBody(&in); err != nil {
@@ -265,9 +306,20 @@ func sharedAdd(e *core.RequestEvent) error {
 	listID := share.GetString("list")
 	lang := guestLang(in.Lang)
 	name := strings.Join(strings.Fields(in.Name), " ")
-	generic := matchGeneric(e.App, itemKey(name), lang, listKind(e.App, listID))
+	var product, generic *core.Record
+	if in.Product != "" {
+		if product, err = e.App.FindRecordById("products", in.Product); err != nil {
+			return e.NotFoundError("That product is gone.", err)
+		}
+	} else if in.Generic != "" {
+		if generic, err = e.App.FindRecordById("generics", in.Generic); err != nil {
+			return e.NotFoundError("That item is gone.", err)
+		}
+	} else {
+		generic = matchGeneric(e.App, itemKey(name), lang, listKind(e.App, listID))
+	}
 	by := adder{share: share.Id, guest: guest}
-	item, created, news, err := findOrNewItem(e.App, listID, name, nil, generic, lang, by, "")
+	item, created, news, err := findOrNewItem(e.App, listID, name, product, generic, lang, by, "")
 	if errors.Is(err, errNothingTyped) {
 		return e.BadRequestError("Type what you need.", nil)
 	} else if err != nil {
@@ -317,4 +369,137 @@ func sharedRemove(e *core.RequestEvent) error {
 		return e.BadRequestError("That item can't be taken off.", err)
 	}
 	return e.NoContent(http.StatusNoContent)
+}
+
+// guestEdit is a new quantity or note for something a guest added.
+type guestEdit struct {
+	Quantity *string `json:"quantity"`
+	Note     *string `json:"note"`
+}
+
+// sharedEdit changes the quantity or note of something a guest added through
+// this link.
+func sharedEdit(e *core.RequestEvent) error {
+	share, err := findShare(e)
+	if err != nil {
+		return err
+	}
+	if !share.GetBool("can_edit") {
+		return e.ForbiddenError("This link can't change the list.", nil)
+	}
+	var in guestEdit
+	if err := e.BindBody(&in); err != nil {
+		return e.BadRequestError("That doesn't look right.", err)
+	}
+	item, err := e.App.FindRecordById("items", e.Request.PathValue("id"))
+	if err != nil || item.GetString("list") != share.GetString("list") {
+		return e.NotFoundError("That item is gone.", err)
+	}
+	if item.GetString("share") != share.Id {
+		return e.ForbiddenError("You can only change what you put on the list.", nil)
+	}
+	if in.Quantity != nil {
+		item.Set("quantity", strings.TrimSpace(*in.Quantity))
+	}
+	if in.Note != nil {
+		item.Set("note", strings.TrimSpace(*in.Note))
+	}
+	if err := e.App.Save(item); err != nil {
+		return e.BadRequestError("That item can't be saved.", err)
+	}
+	return e.JSON(http.StatusOK, sharedItem(e.App, share, item, guestLang(e.Request.URL.Query().Get("lang"))))
+}
+
+// SharedCatalogue is what a guest's phone needs to show a list as the
+// household sees it: the catalogue items of its kind, with their icons and
+// sections, and the sections and icons the household picked.
+type SharedCatalogue struct {
+	Kind         string         `json:"kind"`
+	Generics     []*core.Record `json:"generics"`
+	Choices      []*core.Record `json:"choices"`
+	SectionIcons []*core.Record `json:"section_icons"`
+}
+
+// sharedCatalogue sends the catalogue of a shared list's kind, to any link.
+func sharedCatalogue(e *core.RequestEvent) error {
+	share, err := findShare(e)
+	if err != nil {
+		return err
+	}
+	kind := listKind(e.App, share.GetString("list"))
+	generics, err := e.App.FindAllRecords("generics", dbx.HashExp{"kind": kind})
+	if err != nil {
+		return err
+	}
+	choices, err := e.App.FindAllRecords("item_choices")
+	if err != nil {
+		return err
+	}
+	icons, err := e.App.FindAllRecords("section_icons")
+	if err != nil {
+		return err
+	}
+	return e.JSON(http.StatusOK, SharedCatalogue{
+		Kind:         kind,
+		Generics:     orEmpty(generics),
+		Choices:      orEmpty(choices),
+		SectionIcons: orEmpty(icons),
+	})
+}
+
+// orEmpty is records, or an empty list rather than none, so it reads as [].
+func orEmpty(records []*core.Record) []*core.Record {
+	if records == nil {
+		return []*core.Record{}
+	}
+	return records
+}
+
+// editShare is the share of a link that lets its guest add, or an error.
+func editShare(e *core.RequestEvent) (*core.Record, error) {
+	share, err := findShare(e)
+	if err != nil {
+		return nil, err
+	}
+	if !share.GetBool("can_edit") {
+		return nil, e.ForbiddenError("This link can't add to the list.", nil)
+	}
+	return share, nil
+}
+
+// guestSearchMost is how many products a guest's search sends.
+const guestSearchMost = 8
+
+// sharedSearch finds products for what a guest types, for a link that lets
+// them add.
+func sharedSearch(e *core.RequestEvent) error {
+	if _, err := editShare(e); err != nil {
+		return err
+	}
+	q := e.Request.URL.Query()
+	found, err := products.Search(e.App, q.Get("q"), guestLang(q.Get("lang")), guestSearchMost)
+	if err != nil {
+		return e.InternalServerError("", err)
+	}
+	out := make([]*SharedProduct, len(found))
+	for i, p := range found {
+		out[i] = sharedProduct(p)
+	}
+	return e.JSON(http.StatusOK, out)
+}
+
+// sharedBarcode finds the product a guest scanned, for a link that lets them
+// add.
+func sharedBarcode(e *core.RequestEvent) error {
+	if _, err := editShare(e); err != nil {
+		return err
+	}
+	p, err := products.Lookup(e.App, e.Request.PathValue("code"))
+	if errors.Is(err, products.ErrUnknown) {
+		return e.NotFoundError("That barcode isn't in Open Food Facts yet.", err)
+	}
+	if err != nil {
+		return e.Error(http.StatusBadGateway, "Open Food Facts can't be reached right now.", err)
+	}
+	return e.JSON(http.StatusOK, sharedProduct(p))
 }
