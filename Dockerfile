@@ -11,10 +11,13 @@ RUN npm run build
 
 # --- backend ---
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS backend
+# Build with the Go version that go.mod's toolchain line names (downloaded and checked
+# against the Go checksum database), not whichever one the pinned image happens to have.
+ENV GOTOOLCHAIN=auto
 ARG TARGETOS TARGETARCH TARGETVARIANT VERSION=dev
 WORKDIR /src
 COPY backend/go.mod backend/go.sum ./
-RUN go mod download
+RUN go mod download && go version
 COPY backend/ ./
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} \
     go build -trimpath -ldflags="-s -w -X github.com/selfhostit/shoppa/app.Version=$VERSION" -o /shoppa .
