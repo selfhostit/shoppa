@@ -5,6 +5,9 @@ What changed in each release of Shoppa. Installs update to the newest release; s
 
 ## Unreleased
 
+- Go 1.27.5 and golang.org/x/net 0.64.0 (with x/crypto 0.60.0, x/sync 0.25.0, x/sys
+  0.50.0 and x/text 0.44.0), which fix GO-2026-7037, GO-2026-7038, GO-2026-7039,
+  GO-2026-7049, GO-2026-7051 and GO-2026-7052.
 - Guests add as the household does: suggestions while they type, exact products from
   Open Food Facts with their photos, barcode scanning, and several items pasted at once.
   They change the quantity and note of what they added. Their list looks like the
