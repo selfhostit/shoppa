@@ -102,20 +102,20 @@
     {/if}
     <button class="btn-primary">{t('item.save')}</button>
     {#if !item.checked && household.people.length > 1}
-      <button type="button" class="btn-secondary" onclick={claim}
-        >{item.claimed_by === session.user?.id
+      <button type="button" class="btn-secondary" onclick={claim}>
+        {item.claimed_by === session.user?.id
           ? t('claim.drop')
           : item.claimed_by
             ? t('claim.take', { name: household.personName(item.claimed_by) })
-            : t('claim.mine')}</button
-      >
+            : t('claim.mine')}
+      </button>
     {/if}
     {#if item.checked}
       <button type="button" class="btn-secondary" onclick={putBack}>{t('item.back')}</button>
     {/if}
-    <button type="button" class="btn-secondary text-red-600 dark:text-red-400" onclick={remove}
-      >{t('item.remove')}</button
-    >
+    <button type="button" class="btn-secondary text-red-600 dark:text-red-400" onclick={remove}>
+      {t('item.remove')}
+    </button>
   </form>
 
   <section class="card mt-6 flex flex-col gap-3" aria-labelledby="item-look">
@@ -132,8 +132,9 @@
           aria-label={t('item.icon.change')}
           aria-expanded={pickingIcon}
           onclick={() => (pickingIcon = !pickingIcon)}
-          ><Glyph icon={choices.iconOf(item)} class="size-7" /></button
         >
+          <Glyph icon={choices.iconOf(item)} class="size-7" />
+        </button>
       </div>
       <label class="flex flex-1 flex-col gap-1.5">
         <span class="text-sm font-medium">{t('item.section')}</span>

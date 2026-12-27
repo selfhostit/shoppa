@@ -58,7 +58,9 @@
       type="button"
       class="btn-secondary text-red-600 dark:text-red-400"
       disabled={busy}
-      onclick={remove}>{t('item.remove')}</button
+      onclick={remove}
     >
+      {t('item.remove')}
+    </button>
   </form>
 </Sheet>

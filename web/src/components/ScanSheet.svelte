@@ -95,8 +95,9 @@
           placeholder={t('scan.unknown.placeholder')}
           aria-label={t('scan.unknown.placeholder')}
         />
-        <button class="btn-primary shrink-0" disabled={!name.trim()}>{t('scan.unknown.add')}</button
-        >
+        <button class="btn-primary shrink-0" disabled={!name.trim()}>
+          {t('scan.unknown.add')}
+        </button>
       </div>
       <button type="button" class="btn-secondary" onclick={again}>{t('scan.again')}</button>
     </form>

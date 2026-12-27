@@ -37,8 +37,10 @@
         icon
           ? 'bg-brand-500/15 text-brand-700 ring-2 ring-brand-500 dark:text-brand-400'
           : ''}"
-        onclick={() => onpick(icon)}><Glyph {icon} class="size-6" /></button
+        onclick={() => onpick(icon)}
       >
+        <Glyph {icon} class="size-6" />
+      </button>
     {/each}
   </div>
 </div>

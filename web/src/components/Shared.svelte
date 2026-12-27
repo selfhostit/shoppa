@@ -261,15 +261,17 @@
     <header class="flex items-center gap-2">
       <span
         class="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-600 text-white"
-        aria-hidden="true"><Glyph icon={kindIcon(look?.kind ?? GROCERIES)} class="size-5" /></span
+        aria-hidden="true"
       >
+        <Glyph icon={kindIcon(look?.kind ?? GROCERIES)} class="size-5" />
+      </span>
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="text-xs text-zinc-500 dark:text-zinc-400">{t('shared.by')}</span>
         <h1 class="truncate text-2xl leading-tight font-bold tracking-tight">{list.name}</h1>
       </span>
-      <span class="shrink-0 text-sm text-zinc-500 dark:text-zinc-400"
-        >{tn('list.items', open.length)}</span
-      >
+      <span class="shrink-0 text-sm text-zinc-500 dark:text-zinc-400">
+        {tn('list.items', open.length)}
+      </span>
     </header>
 
     {#if list.can_edit && !guest}
@@ -315,10 +317,11 @@
                 stroke-width="2"
                 stroke-linecap="round"
                 aria-hidden="true"
-                ><path
-                  d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8"
-                /></svg
               >
+                <path
+                  d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8"
+                />
+              </svg>
             </button>
           {/if}
           <button
@@ -331,8 +334,10 @@
               class="size-5"
               fill="none"
               stroke="currentColor"
-              stroke-width="2.5"><path d="M12 5v14M5 12h14" stroke-linecap="round" /></svg
+              stroke-width="2.5"
             >
+              <path d="M12 5v14M5 12h14" stroke-linecap="round" />
+            </svg>
           </button>
         </form>
 
@@ -365,26 +370,26 @@
                   class="flex w-full items-center gap-3 px-4 py-3 text-left"
                   onclick={() => addThis(g)}
                 >
-                  <span class="grid w-7 place-items-center text-brand-700 dark:text-brand-400"
-                    ><Glyph icon={g.icon || g.emoji} class="size-6" /></span
-                  >
+                  <span class="grid w-7 place-items-center text-brand-700 dark:text-brand-400">
+                    <Glyph icon={g.icon || g.emoji} class="size-6" />
+                  </span>
                   <span class="flex-1">
                     <span class="font-medium">{nameOfGeneric(g)}</span>
                     {#if typed.quantity}<span class="text-sm text-zinc-500">
-                        · {typed.quantity}</span
-                      >{/if}
+                        · {typed.quantity}
+                      </span>{/if}
                   </span>
                   {#if onList.has(g.id)}
-                    <span class="text-xs text-brand-700 dark:text-brand-400"
-                      >{t('list.onlist')}</span
-                    >
+                    <span class="text-xs text-brand-700 dark:text-brand-400">
+                      {t('list.onlist')}
+                    </span>
                   {:else}
-                    <span class="text-xs text-zinc-400"
-                      >{sectionLabel(
+                    <span class="text-xs text-zinc-400">
+                      {sectionLabel(
                         look?.sections.find((s) => s.key === g.section),
                         lang,
-                      )}</span
-                    >
+                      )}
+                    </span>
                   {/if}
                 </button>
               </li>
@@ -404,14 +409,14 @@
                     <Thumb product={asProduct(p)} />
                     <span class="flex min-w-0 flex-1 flex-col">
                       <span class="truncate font-medium">{productName(asProduct(p), lang)}</span>
-                      <span class="truncate text-sm text-zinc-500 dark:text-zinc-400"
-                        >{productLine(asProduct(p))}</span
-                      >
+                      <span class="truncate text-sm text-zinc-500 dark:text-zinc-400">
+                        {productLine(asProduct(p))}
+                      </span>
                     </span>
                     {#if onListProducts.has(p.id)}
-                      <span class="shrink-0 text-xs text-brand-700 dark:text-brand-400"
-                        >{t('list.onlist')}</span
-                      >
+                      <span class="shrink-0 text-xs text-brand-700 dark:text-brand-400">
+                        {t('list.onlist')}
+                      </span>
                     {/if}
                   </button>
                 </li>
@@ -434,8 +439,10 @@
       <button
         type="button"
         class="-mt-2 self-start text-sm text-zinc-500 underline dark:text-zinc-400"
-        onclick={changeName}>{t('shared.who.change', { name: guest })}</button
+        onclick={changeName}
       >
+        {t('shared.who.change', { name: guest })}
+      </button>
     {/if}
 
     {#each groups as group (group.section?.key ?? 'other')}
@@ -480,8 +487,8 @@
                         icon={iconOf(item)}
                         class="size-4 text-brand-700 dark:text-brand-400"
                       />
-                      {item.name}</button
-                    >
+                      {item.name}
+                    </button>
                   </li>
                 {/each}
               </ul>
@@ -538,9 +545,15 @@
         <span
           class="grid size-7 place-items-center rounded-full border-2 border-zinc-300 text-transparent transition group-hover:border-brand-500 group-active:bg-brand-500 group-active:text-white dark:border-zinc-600"
         >
-          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="3"
-            ><path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round" /></svg
+          <svg
+            viewBox="0 0 24 24"
+            class="size-4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
           >
+            <path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
         </span>
       </button>
     {:else}
@@ -565,14 +578,15 @@
           {#if item.quantity}
             <span
               class="shrink-0 rounded-full bg-brand-500/15 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:text-brand-400"
-              >{item.quantity}</span
             >
+              {item.quantity}
+            </span>
           {/if}
         </span>
         {#if product && productLine(product)}
-          <span class="truncate text-sm text-zinc-500 dark:text-zinc-400"
-            >{productLine(product)}</span
-          >
+          <span class="truncate text-sm text-zinc-500 dark:text-zinc-400">
+            {productLine(product)}
+          </span>
         {/if}
         {#if item.note}
           <span class="truncate text-sm text-zinc-500 dark:text-zinc-400">{item.note}</span>

@@ -55,8 +55,9 @@
       {t('trip.mine', { where })}
       <span class="mt-0.5 block text-xs opacity-80">{toldLine(trip)}</span>
     </span>
-    <button class="btn-secondary shrink-0 px-3 py-1.5 text-sm" onclick={end}>{t('trip.end')}</button
-    >
+    <button class="btn-secondary shrink-0 px-3 py-1.5 text-sm" onclick={end}>
+      {t('trip.end')}
+    </button>
   </div>
 {:else if trip}
   <div

@@ -54,9 +54,9 @@
             onclick={() => pick(list.id)}
             aria-current={list.id === household.list?.id ? 'true' : undefined}
           >
-            <span class="text-brand-700 dark:text-brand-400"
-              ><Glyph icon={kindIcon(kindOfList(list))} class="size-6" /></span
-            >
+            <span class="text-brand-700 dark:text-brand-400">
+              <Glyph icon={kindIcon(kindOfList(list))} class="size-6" />
+            </span>
             <span class="flex-1 font-medium">{list.name}</span>
             {#if list.id === household.list?.id}
               <svg
@@ -65,12 +65,9 @@
                 fill="none"
                 stroke="currentColor"
                 stroke-width="2.5"
-                ><path
-                  d="M5 12.5l4.5 4.5L19 7.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                /></svg
               >
+                <path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
             {/if}
           </button>
         </li>
@@ -108,8 +105,9 @@
           <button
             class="btn-secondary shrink-0"
             disabled={!rename.trim() || rename.trim() === household.list.name}
-            >{t('item.save')}</button
           >
+            {t('item.save')}
+          </button>
         </div>
       </form>
       <div class="flex flex-col gap-1.5">
@@ -123,9 +121,9 @@
       </div>
       <ShareList list={household.list} />
       {#if household.ordered.length > 1}
-        <button class="btn-secondary text-red-600 dark:text-red-400" onclick={remove}
-          >{t('lists.delete')}</button
-        >
+        <button class="btn-secondary text-red-600 dark:text-red-400" onclick={remove}>
+          {t('lists.delete')}
+        </button>
       {:else}
         <p class="text-center text-sm text-zinc-500 dark:text-zinc-400">{t('lists.last')}</p>
       {/if}
@@ -145,8 +143,10 @@
         class="chip {current === k.id ? 'chosen' : ''}"
         role="radio"
         aria-checked={current === k.id}
-        onclick={() => pick(k.id)}><Glyph icon={k.icon} class="size-4" />{t(k.label)}</button
+        onclick={() => pick(k.id)}
       >
+        <Glyph icon={k.icon} class="size-4" />{t(k.label)}
+      </button>
     {/each}
   </div>
 {/snippet}

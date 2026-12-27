@@ -58,15 +58,17 @@
   <p>{t('me.signedin', { email: user.email })}{session.isOwner ? ` ${t('me.owner')}` : ''}.</p>
   <div class="flex flex-wrap gap-2">
     {#if session.isOwner}
-      <button class="btn-secondary px-3 py-2 text-sm" onclick={() => (people = true)}
-        >{t('account.people')}</button
-      >
+      <button class="btn-secondary px-3 py-2 text-sm" onclick={() => (people = true)}>
+        {t('account.people')}
+      </button>
     {/if}
     <button
       class="btn-secondary px-3 py-2 text-sm"
       onclick={() => ((open = !open), (done = false), (error = ''))}
-      aria-expanded={open}>{t('account.password')}</button
+      aria-expanded={open}
     >
+      {t('account.password')}
+    </button>
   </div>
   {#if done}<p role="status">{t('account.password.done')}</p>{/if}
   {#if open}
@@ -100,9 +102,9 @@
         <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('account.password.admin')}</p>
       {/if}
       {#if error}<p class="text-sm text-red-600 dark:text-red-400" role="alert">{error}</p>{/if}
-      <button class="btn-primary" disabled={busy}
-        >{busy ? t('account.password.saving') : t('account.password')}</button
-      >
+      <button class="btn-primary" disabled={busy}>
+        {busy ? t('account.password.saving') : t('account.password')}
+      </button>
     </form>
   {/if}
   {#if session.isOwner}

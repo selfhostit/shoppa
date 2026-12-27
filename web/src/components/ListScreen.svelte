@@ -120,8 +120,10 @@
   >
     <span
       class="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-600 text-white"
-      aria-hidden="true"><Glyph icon={kindIcon(household.kind)} class="size-5" /></span
+      aria-hidden="true"
     >
+      <Glyph icon={kindIcon(household.kind)} class="size-5" />
+    </span>
     <span class="truncate text-2xl font-bold tracking-tight">{household.list?.name ?? ''}</span>
     <svg
       viewBox="0 0 24 24"
@@ -129,13 +131,14 @@
       fill="none"
       stroke="currentColor"
       stroke-width="2"
-      ><path d="M7 10l5 5 5-5" stroke-linecap="round" stroke-linejoin="round" /></svg
     >
+      <path d="M7 10l5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
   </button>
   {#if household.list}
-    <span class="shrink-0 text-sm text-zinc-500 dark:text-zinc-400"
-      >{tn('list.items', open.length)}</span
-    >
+    <span class="shrink-0 text-sm text-zinc-500 dark:text-zinc-400">
+      {tn('list.items', open.length)}
+    </span>
   {/if}
 </header>
 
@@ -168,10 +171,11 @@
           stroke-width="2"
           stroke-linecap="round"
           aria-hidden="true"
-          ><path
-            d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8"
-          /></svg
         >
+          <path
+            d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8"
+          />
+        </svg>
       </button>
     {/if}
     <button
@@ -179,9 +183,9 @@
       disabled={!text.trim()}
       aria-label={t('list.add.button')}
     >
-      <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.5"
-        ><path d="M12 5v14M5 12h14" stroke-linecap="round" /></svg
-      >
+      <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M12 5v14M5 12h14" stroke-linecap="round" />
+      </svg>
     </button>
   </form>
 
@@ -217,24 +221,24 @@
             class="flex w-full items-center gap-3 px-4 py-3 text-left"
             onclick={() => addThis(g)}
           >
-            <span class="grid w-7 place-items-center text-brand-700 dark:text-brand-400"
-              ><Glyph icon={g.icon || g.emoji} class="size-6" /></span
-            >
+            <span class="grid w-7 place-items-center text-brand-700 dark:text-brand-400">
+              <Glyph icon={g.icon || g.emoji} class="size-6" />
+            </span>
             <span class="flex-1">
               <span class="font-medium">{catalogue.nameOfGeneric(g)}</span>
               {#if typed.quantity}<span class="text-sm text-zinc-500">
-                  · {typed.quantity}</span
-                >{/if}
+                  · {typed.quantity}
+                </span>{/if}
             </span>
             {#if onList.has(g.id)}
               <span class="text-xs text-brand-700 dark:text-brand-400">{t('list.onlist')}</span>
             {:else}
-              <span class="text-xs text-zinc-400"
-                >{sectionLabel(
+              <span class="text-xs text-zinc-400">
+                {sectionLabel(
                   catalogue.kindSections.find((s) => s.key === g.section),
                   catalogue.lang,
-                )}</span
-              >
+                )}
+              </span>
             {/if}
           </button>
         </li>
@@ -322,8 +326,8 @@
                     icon={choices.iconOf(item)}
                     class="size-4 text-brand-700 dark:text-brand-400"
                   />
-                  {catalogue.nameOf(item)}</button
-                >
+                  {catalogue.nameOf(item)}
+                </button>
               </li>
             {/each}
           </ul>

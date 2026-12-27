@@ -80,25 +80,26 @@
   </div>
   {#each shares as s (s.id)}
     <div class="flex items-center gap-2 text-sm">
-      <span class="flex min-w-0 flex-1 flex-col"
-        >{kinds[accessOf(s)].label}
-        {#if until(s)}<span class="text-xs text-zinc-500 dark:text-zinc-400">{until(s)}</span
-          >{/if}</span
-      >
-      <button class="btn-secondary px-3 py-1.5 text-sm" onclick={() => send(s)}
-        >{copied === s.id ? t('share.copied') : t('share.send')}</button
-      >
+      <span class="flex min-w-0 flex-1 flex-col">
+        {kinds[accessOf(s)].label}
+        {#if until(s)}<span class="text-xs text-zinc-500 dark:text-zinc-400">{until(s)}</span>{/if}
+      </span>
+      <button class="btn-secondary px-3 py-1.5 text-sm" onclick={() => send(s)}>
+        {copied === s.id ? t('share.copied') : t('share.send')}
+      </button>
       <button
         class="btn-secondary px-3 py-1.5 text-sm text-red-600 dark:text-red-400"
-        onclick={() => stop(s)}>{t('share.stop')}</button
+        onclick={() => stop(s)}
       >
+        {t('share.stop')}
+      </button>
     </div>
   {/each}
   <div class="flex flex-wrap gap-2">
     {#each ['view', 'tick', 'edit'] as const as access (access)}
-      <button class="btn-secondary flex-1 text-sm whitespace-nowrap" onclick={() => add(access)}
-        >{kinds[access].button}</button
-      >
+      <button class="btn-secondary flex-1 text-sm whitespace-nowrap" onclick={() => add(access)}>
+        {kinds[access].button}
+      </button>
     {/each}
   </div>
 </div>
