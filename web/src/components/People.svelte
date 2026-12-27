@@ -141,15 +141,15 @@
           value={invite.text}
           onfocus={(e) => e.currentTarget.select()}></textarea>
         <div class="flex gap-2">
-          <button class="btn-primary flex-1" onclick={copy}
-            >{copied ? t('people.copied') : t('people.copy')}</button
-          >
+          <button class="btn-primary flex-1" onclick={copy}>
+            {copied ? t('people.copied') : t('people.copy')}
+          </button>
           {#if canShare}
             <button class="btn-secondary flex-1" onclick={share}>{t('people.share')}</button>
           {/if}
-          <button class="btn-secondary flex-1" onclick={() => (invite = null)}
-            >{t('people.done')}</button
-          >
+          <button class="btn-secondary flex-1" onclick={() => (invite = null)}>
+            {t('people.done')}
+          </button>
         </div>
       </section>
     {/if}
@@ -166,8 +166,9 @@
               <div class="min-w-0">
                 <p class="truncate font-medium">
                   {label(person)}
-                  {#if you}<span class="text-sm font-normal text-zinc-500">{t('people.you')}</span
-                    >{/if}
+                  {#if you}<span class="text-sm font-normal text-zinc-500">
+                      {t('people.you')}
+                    </span>{/if}
                 </p>
                 <p class="truncate text-sm text-zinc-500 dark:text-zinc-400">
                   {[
@@ -180,13 +181,15 @@
               </div>
               {#if !you && person.role !== 'owner'}
                 <div class="flex gap-2">
-                  <button class="btn-secondary px-3 py-2 text-sm" onclick={() => reset(person)}
-                    >{t('people.reset')}</button
-                  >
+                  <button class="btn-secondary px-3 py-2 text-sm" onclick={() => reset(person)}>
+                    {t('people.reset')}
+                  </button>
                   <button
                     class="btn-secondary px-3 py-2 text-sm text-red-600 dark:text-red-400"
-                    onclick={() => remove(person)}>{t('people.remove')}</button
+                    onclick={() => remove(person)}
                   >
+                    {t('people.remove')}
+                  </button>
                 </div>
               {/if}
             </li>
@@ -200,9 +203,9 @@
       <h3 class="font-semibold">{t('people.add')}</h3>
       <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{t('people.add.hint')}</p>
       <form class="mt-4 flex flex-col gap-4" onsubmit={add}>
-        <label
-          >{t('people.name')} <input autocomplete="off" bind:value={name} maxlength="100" /></label
-        >
+        <label>
+          {t('people.name')} <input autocomplete="off" bind:value={name} maxlength="100" />
+        </label>
         <label>
           {t('people.email')}
           <input type="email" autocomplete="off" bind:value={email} required />
@@ -210,9 +213,9 @@
         {#if formError}
           <p class="text-sm text-red-600 dark:text-red-400" role="alert">{formError}</p>
         {/if}
-        <button class="btn-primary" disabled={busy}
-          >{busy ? t('people.adding') : t('people.add.button')}</button
-        >
+        <button class="btn-primary" disabled={busy}>
+          {busy ? t('people.adding') : t('people.add.button')}
+        </button>
       </form>
     </section>
   </div>

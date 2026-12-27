@@ -66,16 +66,16 @@
     {/if}
   </div>
   {#if session.isOwner}
-    <button class="btn-secondary" disabled={status?.running} onclick={update}
-      >{t('products.update')}</button
-    >
+    <button class="btn-secondary" disabled={status?.running} onclick={update}>
+      {t('products.update')}
+    </button>
   {/if}
   {#if error}<p class="text-red-600 dark:text-red-400" role="alert">{error}</p>{/if}
   <p class="text-xs text-zinc-500 dark:text-zinc-400">
     {t('products.credit')}
-    <a class="underline" href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer"
-      >Open Food Facts</a
-    >
+    <a class="underline" href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">
+      Open Food Facts
+    </a>
     {t('products.licence')}
   </p>
 </section>

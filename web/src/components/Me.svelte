@@ -21,17 +21,17 @@
 
 <header class="flex items-center justify-between">
   <h1 class="text-2xl font-bold tracking-tight">{t('me.hi', { name: user.name || user.email })}</h1>
-  <button class="btn-secondary px-3 py-2 text-sm" onclick={() => session.logout()}
-    >{t('me.signout')}</button
-  >
+  <button class="btn-secondary px-3 py-2 text-sm" onclick={() => session.logout()}>
+    {t('me.signout')}
+  </button>
 </header>
 
 {#if install.canPrompt}
   <section class="card flex items-center justify-between gap-4">
     <p>{t('me.install')}</p>
-    <button class="btn-primary shrink-0" onclick={() => install.install()}
-      >{t('me.install.button')}</button
-    >
+    <button class="btn-primary shrink-0" onclick={() => install.install()}>
+      {t('me.install.button')}
+    </button>
   </section>
 {:else if install.needsIosSteps}
   <section class="card"><p>{t('me.install.ios')}</p></section>
@@ -50,8 +50,10 @@
         class="chip {catalogue.lang === l.id ? 'chosen' : ''}"
         role="radio"
         aria-checked={catalogue.lang === l.id}
-        onclick={() => catalogue.setLang(l.id as Lang)}>{l.label}</button
+        onclick={() => catalogue.setLang(l.id as Lang)}
       >
+        {l.label}
+      </button>
     {/each}
   </div>
 </section>
@@ -67,8 +69,10 @@
         class="chip {theme.current === id ? 'chosen' : ''}"
         role="radio"
         aria-checked={theme.current === id}
-        onclick={() => theme.set(id as Theme)}>{t(`me.theme.${id}`)}</button
+        onclick={() => theme.set(id as Theme)}
       >
+        {t(`me.theme.${id}`)}
+      </button>
     {/each}
   </div>
 </section>

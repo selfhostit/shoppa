@@ -15,8 +15,10 @@
     stroke-width="1.75"
     stroke-linecap="round"
     stroke-linejoin="round"
-    aria-hidden="true">{@html icons[icon]}</svg
+    aria-hidden="true"
   >
+    {@html icons[icon]}
+  </svg>
 {:else if icon}
   <span class="grid shrink-0 place-items-center leading-none {cls}" aria-hidden="true">{icon}</span>
 {/if}

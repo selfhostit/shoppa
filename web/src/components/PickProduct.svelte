@@ -62,9 +62,15 @@
           onclick={() => pins.unpin(generic, p)}
           aria-label={t('pin.forget', { name: productName(p, catalogue.lang) })}
         >
-          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2"
-            ><path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" /></svg
+          <svg
+            viewBox="0 0 24 24"
+            class="size-4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
           >
+            <path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" />
+          </svg>
         </button>
       </li>
     {/each}
@@ -102,9 +108,9 @@
       <span class="truncate text-sm text-zinc-500 dark:text-zinc-400">{productLine(p)}</span>
     </span>
     {#if mine}
-      <span class="shrink-0 text-xs font-medium text-brand-700 dark:text-brand-400"
-        >★ {t('pin.usual')}</span
-      >
+      <span class="shrink-0 text-xs font-medium text-brand-700 dark:text-brand-400">
+        ★ {t('pin.usual')}
+      </span>
     {/if}
   </button>
 {/snippet}

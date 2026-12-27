@@ -33,8 +33,10 @@
     type="button"
     class="shrink-0 cursor-zoom-in rounded-lg"
     aria-label={t('photo.show', { name: zoom })}
-    onclick={() => (viewing = true)}>{@render photo()}</button
+    onclick={() => (viewing = true)}
   >
+    {@render photo()}
+  </button>
   {#if viewing && product}
     <PhotoViewer {product} name={zoom} onclose={() => (viewing = false)} />
   {/if}
@@ -43,6 +45,8 @@
 {:else if icon}
   <span
     class="grid {size} shrink-0 place-items-center rounded-xl bg-brand-500/10 text-xl text-brand-700 dark:bg-brand-400/10 dark:text-brand-400"
-    aria-hidden="true"><Glyph {icon} class="size-6" /></span
+    aria-hidden="true"
   >
+    <Glyph {icon} class="size-6" />
+  </span>
 {/if}
