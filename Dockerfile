@@ -23,7 +23,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} \
     go build -trimpath -ldflags="-s -w -X github.com/selfhostit/shoppa/app.Version=$VERSION" -o /shoppa .
 
 # --- runtime ---
-FROM alpine:3.24 AS runtime
+FROM alpine:3.25 AS runtime
 # Take Alpine's security fixes now rather than waiting for the base image to be rebuilt.
 RUN apk upgrade --no-cache \
     && apk add --no-cache ca-certificates tzdata \
